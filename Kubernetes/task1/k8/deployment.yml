@@ -14,13 +14,41 @@ spec:
       labels:
         app: myapp
     spec:
+      # Pod-level security defaults
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+
       containers:
       - name: myapp
-        image: task1-app:v2          # built directly inside minikube (see probes.md)
+        image: task1-app:v3
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8000
           name: http
+
+        # Container-level hardening
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+
+        # Non-sensitive config injected as env vars
+        envFrom:
+        - configMapRef:
+            name: myapp-config
+
+        # Sensitive data mounted as read-only files + writable /tmp for readOnlyRootFilesystem
+        volumeMounts:
+        - name: app-secret
+          mountPath: /etc/secrets
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
 
         # Requests = what the scheduler reserves. Limits = hard ceiling.
         resources:
@@ -30,7 +58,7 @@ spec:
           limits:
             memory: 256Mi            # no CPU limit on purpose: avoids CPU throttling
 
-        # Readiness: failing => pod removed from Service endpoints (NOT restarted)
+        # Readiness: failing => pod marked ready:false in EndpointSlice (NOT restarted)
         readinessProbe:
           httpGet:
             path: /readyz
@@ -46,3 +74,11 @@ spec:
           initialDelaySeconds: 10
           periodSeconds: 10
           failureThreshold: 3
+
+      volumes:
+      - name: app-secret
+        secret:
+          secretName: myapp-secret
+          defaultMode: 0400          # owner read-only
+      - name: tmp
+        emptyDir: {}

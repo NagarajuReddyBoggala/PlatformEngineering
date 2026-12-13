@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 from fastapi import FastAPI, Response, status
 
 app = FastAPI()
@@ -6,10 +8,34 @@ app = FastAPI()
 # whether dependencies (DB, Redis, RabbitMQ) are reachable.
 state = {"ready": True}
 
+SECRET_PATH = Path(os.getenv("API_KEY_FILE", "/etc/secrets/api-key"))
+
+
+def read_api_key() -> str | None:
+    """Read secret fresh from mounted file so Kubernetes secret rotation works without restart."""
+    if SECRET_PATH.is_file():
+        return SECRET_PATH.read_text().strip()
+    return None
+
 
 @app.get("/")
 def read_root():
-    return {"message": "Welcome to the Task1 Application!"}
+    return {
+        "message": os.getenv("WELCOME_MSG", "Welcome to the Task1 Application!"),
+        "env": os.getenv("APP_ENV", "local"),
+    }
+
+
+@app.get("/config")
+def read_config():
+    """Shows loaded config without ever leaking the secret value."""
+    key = read_api_key()
+    return {
+        "app_env": os.getenv("APP_ENV", "local"),
+        "welcome_msg": os.getenv("WELCOME_MSG", "default"),
+        "api_key_loaded": bool(key),
+        "api_key_length": len(key) if key else 0,
+    }
 
 
 @app.get("/items/{item_id}")

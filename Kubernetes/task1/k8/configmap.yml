@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: myapp-config
+data:
+  APP_ENV: "staging"
+  WELCOME_MSG: "Hello from ConfigMap!"
