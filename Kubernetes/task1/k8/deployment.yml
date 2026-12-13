@@ -9,18 +9,40 @@ spec:
   selector:
     matchLabels:
       app: myapp
-  strategy: {}
   template:
     metadata:
       labels:
         app: myapp
     spec:
       containers:
-      - image: docker.io/rajglory/mydockerhub:my_task1_app_v1.0
+      - name: myapp
+        image: task1-app:v2          # built directly inside minikube (see probes.md)
         imagePullPolicy: IfNotPresent
-        name: myapp
-        resources: {}
-      
-      imagePullSecrets:
-      - name: mydockerhub
-status: {}
+        ports:
+        - containerPort: 8000
+          name: http
+
+        # Requests = what the scheduler reserves. Limits = hard ceiling.
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 256Mi            # no CPU limit on purpose: avoids CPU throttling
+
+        # Readiness: failing => pod removed from Service endpoints (NOT restarted)
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          periodSeconds: 5
+          failureThreshold: 2
+
+        # Liveness: failing => kubelet RESTARTS the container
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          failureThreshold: 3
