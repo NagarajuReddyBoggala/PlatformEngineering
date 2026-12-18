@@ -5,13 +5,11 @@ metadata:
     app: myapp
   name: mysvc
 spec:
+  type: ClusterIP
   ports:
-  - port: 8000
+  - name: http
+    port: 8000
     protocol: TCP
-    targetPort: 8000
-    nodePort: 30001
+    targetPort: http
   selector:
     app: myapp
-  type: NodePort
-status:
-  loadBalancer: {}
